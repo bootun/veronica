@@ -121,6 +121,16 @@ GRPC_GetPlayletInfo:
   entrypoint: "internal/server/grpc.go:(*PlayletServer).GetPlayletInfo"    
 ```
 
+同一个文件中接收者相同的多个方法可以合并为一个服务。例如：
+
+```yaml
+services:
+  foo:
+    entrypoint: "internal/server/grpc.go:(*FooServer).*"
+```
+
+这里的 `*` 只匹配方法名。修改任意匹配的方法或它依赖的代码时，`--scope=service` 只输出一次 `foo`。其他文件中的方法和接收者为 `(FooServer)` 的值方法不匹配该配置。
+
 ## 可配置项
 
 **输出源代码变更可能会产生的全部影响**
