@@ -6,6 +6,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"sort"
 	"strings"
 
 	"github.com/bootun/veronica/astdiff"
@@ -167,6 +168,8 @@ func exportCommit(commit, dir string) error {
 func getEffectedServices(services map[string]parser.Service, oldDeps, newDeps *parser.DependencyInfo, changes []astdiff.Change) []string {
 	effecteds := make(map[string]bool)
 	for _, change := range changes {
+		// GetDependency 只返回调用方，入口本身发生变更时也需要报告。
+		effecteds[change.ObjectID] = true
 		switch change.Type {
 		case astdiff.ChangeTypeAdded:
 			deps, err := newDeps.GetDependency(change.ObjectID)
@@ -194,11 +197,22 @@ func getEffectedServices(services map[string]parser.Service, oldDeps, newDeps *p
 			}
 		}
 	}
-	effectedServices := make([]string, 0, len(effecteds))
+	matched := make(map[string]bool)
 	for effected := range effecteds {
 		if svc, ok := services[effected]; ok {
-			effectedServices = append(effectedServices, svc.Name)
+			matched[svc.Name] = true
+		}
+		// 只替换方法名，文件路径和接收者（包括指针标记）仍按原样匹配。
+		if i := strings.LastIndex(effected, ")."); i >= 0 {
+			if svc, ok := services[effected[:i+2]+"*"]; ok {
+				matched[svc.Name] = true
+			}
 		}
 	}
+	effectedServices := make([]string, 0, len(matched))
+	for name := range matched {
+		effectedServices = append(effectedServices, name)
+	}
+	sort.Strings(effectedServices)
 	return effectedServices
 }
